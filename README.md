@@ -90,4 +90,18 @@ To check the frontend build, run `npm.cmd run build` from `frontend`. The Vite d
 
 The dashboard includes Overview, Activity, Devices, Energy, Alerts and Settings views. Activity shows recent processed events, Devices shows command history, and Settings can update the vacancy delay. Data refreshes by polling the REST API.
 
+## Run the integrated app on one port
+
+From the repository root, build the frontend first
+
+```powershell
+cd frontend
+npm.cmd install
+npm.cmd run build
+cd ..
+python -m uvicorn app.main:app --reload
+```
+
+Open http://127.0.0.1:8000/ for the dashboard or http://127.0.0.1:8000/docs for the API. The login preview is at http://127.0.0.1:8000/login-preview and remains visual-only. FastAPI serves the built files when `frontend/dist/index.html` exists at startup. Rebuild and restart the server after frontend changes, or use the Vite development workflow above for live editing.
+
 Alerts are stored for over-capacity rooms and expired or failed commands. The Alerts view supports acknowledgement and resolution. Capacity alerts resolve automatically when the count returns within capacity.

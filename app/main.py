@@ -2,9 +2,12 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import DateTime, ForeignKey, Integer, String, create_engine, select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -100,7 +103,7 @@ def process_event(db, data):
     return {"duplicate": False, "occupancy": room.occupancy}
 
 
-def create_app(database_url="sqlite:///./campussense.db"):
+def create_app(database_url="sqlite:///./campussense.db", frontend_dist=None):
     options = {"check_same_thread": False} if database_url.startswith("sqlite") else {}
     engine = create_engine(database_url, connect_args=options)
     Base.metadata.create_all(engine)
@@ -192,6 +195,19 @@ def create_app(database_url="sqlite:///./campussense.db"):
         check_capacity(db, room)
         db.commit()
         return {"previous_count": previous, "occupancy": room.occupancy}
+
+    # Serve a completed Vite build on the same origin as the API.
+    dist = Path(frontend_dist) if frontend_dist is not None else (
+        Path(__file__).resolve().parent.parent / "frontend" / "dist"
+    )
+    if (dist / "index.html").is_file():
+        if (dist / "assets").is_dir():
+            api.mount("/assets", StaticFiles(directory=dist / "assets"), name="frontend-assets")
+
+        @api.get("/", include_in_schema=False)
+        @api.get("/login-preview", include_in_schema=False)
+        def frontend_page():
+            return FileResponse(dist / "index.html", media_type="text/html")
 
     return api
 
