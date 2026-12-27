@@ -55,4 +55,18 @@ This creates a demo classroom and light, simulates entry and exit, polls and ack
 
 Energy uses rated watts and elapsed time between reported state changes. An open ON interval is estimated through the current time. Missing reports do not establish consumption. The demo reports simulated states and has no physical power meter.
 
-Remaining work includes a React dashboard, physical sensor sequence interpretation, hardware integration and deployment prerequisites from the specification.
+Remaining work includes physical sensor sequence interpretation, hardware integration and deployment prerequisites from the specification.
+
+## React dashboard
+
+Start the backend as described above. In a second PowerShell window, from the repository root, run
+
+```powershell
+Set-Location frontend
+npm.cmd install
+npm.cmd run dev
+```
+
+Open the local URL printed by Vite. Select **Create demo classroom**, then use **Person enters** and **Person exits**. The browser simulates the demo room's light and fan, and the backend applies the vacancy delay. The dashboard refreshes approximately every 1.5 seconds. Keep the tab open during the simulation. Creating a new demo room is required after a page reload to use the simulation controls again.
+
+To check the frontend build, run `npm.cmd run build` from `frontend`. The Vite development server forwards API requests to the backend on port 8000.

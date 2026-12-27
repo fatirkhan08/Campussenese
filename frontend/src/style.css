@@ -1,0 +1,33 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6f7; color: #18303b; font-family: Inter, system-ui, sans-serif; }
+main { max-width: 1080px; margin: auto; padding: 24px 28px 60px; }
+header, .brand, .intro, .toolbar, .device, .actions { display: flex; align-items: center; gap: 14px; }
+header, .intro, .toolbar, .device { justify-content: space-between; }
+header { padding-bottom: 22px; border-bottom: 1px solid #d6e1e4; }
+.logo { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: #126b63; color: white; font-size: 25px; font-weight: 750; }
+strong, small, b { display: block; }
+small, .muted, article span { color: #57707b; }
+.live, .badge { font-size: 13px; border-radius: 20px; padding: 7px 12px; background: #e0eceb; }
+i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #16836f; margin-right: 5px; }
+.intro { margin: 36px 0 24px; flex-wrap: wrap; }
+.eyebrow { color: #126b63; font-size: 12px; font-weight: 750; letter-spacing: .15em; }
+h1 { font-size: clamp(32px, 5vw, 48px); line-height: 1.1; margin: 8px 0; letter-spacing: -.045em; }
+h2 { margin: 0 0 14px; font-size: 21px; }
+button, select { font: inherit; border-radius: 9px; padding: 10px 15px; }
+button { border: 0; background: #126b63; color: white; font-weight: 650; cursor: pointer; }
+button:disabled { opacity: .55; cursor: default; }
+.secondary, select { background: white; color: #18303b; border: 1px solid #c9d9dc; }
+.toolbar { margin-bottom: 18px; flex-wrap: wrap; }
+label { font-weight: 650; }
+select { margin-left: 8px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+article, .panel { background: white; border: 1px solid #dbe5e7; border-radius: 16px; padding: 22px; }
+article strong { font-size: 32px; margin: 10px 0 4px; letter-spacing: -.04em; }
+article .status { font-size: 25px; color: #126b63; }
+em { font-size: 15px; font-style: normal; }
+.panel { margin-top: 16px; }
+.device { padding: 13px 0; border-top: 1px solid #e5edef; }
+.badge.on { color: #11634f; background: #d6f3e7; }
+.error { background: #fff0e7; padding: 12px; border-radius: 9px; }
+ul { color: #57707b; padding-left: 22px; }
+@media (max-width: 520px) { main { padding: 16px; } .live { display: none; } }
