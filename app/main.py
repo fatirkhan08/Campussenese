@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
 from typing import Literal
@@ -6,9 +7,12 @@ from typing import Literal
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import DateTime, ForeignKey, Integer, String, create_engine, select, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 from app.automation import install_automation, on_occupancy_change, tick
+from app.doorway import install_doorway
+
+logger = logging.getLogger(__name__)
 
 
 def utc_now():
@@ -36,6 +40,16 @@ class SensorEvent(Base):
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
+class OccupancyCorrection(Base):
+    __tablename__ = "occupancy_corrections"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    classroom_id: Mapped[int] = mapped_column(ForeignKey("classrooms.id"))
+    previous_count: Mapped[int] = mapped_column(Integer)
+    corrected_count: Mapped[int] = mapped_column(Integer)
+    reason: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
 class ClassroomCreate(BaseModel):
     code: str = Field(min_length=1, max_length=40)
     name: str = Field(min_length=1, max_length=120)
@@ -54,6 +68,36 @@ class EventCreate(BaseModel):
     event_type: Literal["entry", "exit", "motion"]
 
 
+class CorrectionInput(BaseModel):
+    occupancy: int = Field(ge=0)
+    reason: str = Field(min_length=1, max_length=300)
+
+
+def process_event(db, data):
+    room = db.get(Classroom, data.classroom_id)
+    if room is None:
+        raise HTTPException(404, "Classroom not found")
+    existing = db.scalar(select(SensorEvent).where(SensorEvent.event_id == data.event_id))
+    if existing:
+        if existing.classroom_id != data.classroom_id or existing.event_type != data.event_type:
+            raise HTTPException(409, "Event ID already used for different data")
+        return {"duplicate": True, "occupancy": room.occupancy}
+    db.add(SensorEvent(**data.model_dump()))
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Concurrent duplicate event; retry")
+    old_count = room.occupancy
+    if data.event_type == "entry":
+        db.execute(update(Classroom).where(Classroom.id == room.id).values(occupancy=Classroom.occupancy + 1))
+    elif data.event_type == "exit":
+        db.execute(update(Classroom).where(Classroom.id == room.id, Classroom.occupancy > 0).values(occupancy=Classroom.occupancy - 1))
+    db.refresh(room)
+    on_occupancy_change(db, room.id, old_count, room.occupancy)
+    return {"duplicate": False, "occupancy": room.occupancy}
+
+
 def create_app(database_url="sqlite:///./campussense.db"):
     options = {"check_same_thread": False} if database_url.startswith("sqlite") else {}
     engine = create_engine(database_url, connect_args=options)
@@ -67,7 +111,10 @@ def create_app(database_url="sqlite:///./campussense.db"):
     async def lifespan(api):
         async def scheduler():
             while True:
-                await asyncio.to_thread(run_tick)
+                try:
+                    await asyncio.to_thread(run_tick)
+                except SQLAlchemyError:
+                    logger.exception("Automation scheduler database operation failed")
                 await asyncio.sleep(1)
 
         task = asyncio.create_task(scheduler())
@@ -84,6 +131,7 @@ def create_app(database_url="sqlite:///./campussense.db"):
             yield db
 
     install_automation(api, get_db, Classroom)
+    install_doorway(api, get_db, Classroom, process_event, EventCreate)
 
     @api.get("/api/v1/system/health")
     def health():
@@ -113,30 +161,33 @@ def create_app(database_url="sqlite:///./campussense.db"):
 
     @api.post("/api/v1/sensors/events")
     def ingest_event(data: EventCreate, db: Session = Depends(get_db)):
-        room = db.get(Classroom, data.classroom_id)
-        if room is None:
-            raise HTTPException(404, "Classroom not found")
-        existing = db.scalar(select(SensorEvent).where(SensorEvent.event_id == data.event_id))
-        if existing:
-            if existing.classroom_id != data.classroom_id or existing.event_type != data.event_type:
-                raise HTTPException(409, "Event ID already used for different data")
-            return {"duplicate": True, "occupancy": room.occupancy}
-        db.add(SensorEvent(**data.model_dump()))
-        try:
-            db.flush()
-        except IntegrityError:
-            db.rollback()
-            raise HTTPException(409, "Concurrent duplicate event; retry")
-        old_count = room.occupancy
-        if data.event_type == "entry":
-            db.execute(update(Classroom).where(Classroom.id == room.id).values(occupancy=Classroom.occupancy + 1))
-        elif data.event_type == "exit":
-            db.execute(update(Classroom).where(Classroom.id == room.id, Classroom.occupancy > 0).values(occupancy=Classroom.occupancy - 1))
-        db.refresh(room)
-        on_occupancy_change(db, room.id, old_count, room.occupancy)
+        result = process_event(db, data)
         db.commit()
-        db.refresh(room)
-        return {"duplicate": False, "occupancy": room.occupancy}
+        return result
+
+    @api.get("/api/v1/classrooms/{room_id}/sensor-events")
+    def sensor_history(room_id: int, limit: int = 50, db: Session = Depends(get_db)):
+        if not 1 <= limit <= 200:
+            raise HTTPException(422, "Limit must be between 1 and 200")
+        if not db.get(Classroom, room_id):
+            raise HTTPException(404, "Classroom not found")
+        events = db.scalars(select(SensorEvent).where(SensorEvent.classroom_id == room_id)
+                            .order_by(SensorEvent.id.desc()).limit(limit))
+        return [{"event_id": e.event_id, "event_type": e.event_type,
+                 "received_at": e.received_at} for e in events]
+
+    @api.post("/api/v1/classrooms/{room_id}/occupancy/corrections", status_code=201)
+    def correct_occupancy(room_id: int, data: CorrectionInput, db: Session = Depends(get_db)):
+        room = db.get(Classroom, room_id)
+        if not room:
+            raise HTTPException(404, "Classroom not found")
+        previous = room.occupancy
+        db.add(OccupancyCorrection(classroom_id=room_id, previous_count=previous,
+                                   corrected_count=data.occupancy, reason=data.reason))
+        room.occupancy = data.occupancy
+        on_occupancy_change(db, room_id, previous, data.occupancy)
+        db.commit()
+        return {"previous_count": previous, "occupancy": room.occupancy}
 
     return api
 

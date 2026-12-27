@@ -6,7 +6,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.automation import AutomationState, now, tick
+from app.automation import AutomationState, StateReport, now, tick
 from app.main import Classroom, create_app
 
 
@@ -49,9 +49,13 @@ class AutomationTest(unittest.TestCase):
                     client.post(f"/api/v1/channels/{channel}/state-reports", json={
                         "is_on": False, "command_id": off["id"]
                     })
+                    with Session(api.state.engine) as db:
+                        reports = db.query(StateReport).filter_by(channel_id=channel).order_by(StateReport.id).all()
+                        reports[0].reported_at = reports[1].reported_at - timedelta(hours=1)
+                        db.commit()
                     energy = client.get(f"/api/v1/classrooms/{room}/energy").json()
                     self.assertEqual(energy["calculation_type"], "estimated")
-                    self.assertGreaterEqual(energy["energy_kwh"], 0)
+                    self.assertEqual(energy["energy_kwh"], 0.02)
                     commands = client.get(f"/api/v1/classrooms/{room}/commands").json()
                     self.assertEqual([c["status"] for c in commands], ["executed", "executed"])
             finally:

@@ -32,6 +32,11 @@ class ApiTest(unittest.TestCase):
     event.update(event_id="three")
     assert client.post("/api/v1/sensors/events", json=event).json()["occupancy"] == 0
     assert client.get(f"/api/v1/classrooms/{room_id}").json()["occupancy"] == 0
+    correction = client.post(f"/api/v1/classrooms/{room_id}/occupancy/corrections",
+                             json={"occupancy": 4, "reason": "Manual count"})
+    assert correction.status_code == 201
+    assert correction.json()["occupancy"] == 4
+    assert len(client.get(f"/api/v1/classrooms/{room_id}/sensor-events").json()) == 3
     assert client.post("/api/v1/classrooms", json={
         "code": "CS101", "name": "Lab", "capacity": 60
     }).status_code == 409

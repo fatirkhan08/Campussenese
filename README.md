@@ -55,7 +55,24 @@ This creates a demo classroom and light, simulates entry and exit, polls and ack
 
 Energy uses rated watts and elapsed time between reported state changes. An open ON interval is estimated through the current time. Missing reports do not establish consumption. The demo reports simulated states and has no physical power meter.
 
-Remaining work includes physical sensor sequence interpretation, hardware integration and deployment prerequisites from the specification.
+Remaining work includes physical hardware integration, calibration and deployment prerequisites from the specification.
+
+## Doorway event contract
+
+POST `/api/v1/sensors/doorway` for each beam activation edge, with a unique event ID and a timezone-aware timestamp.
+
+```json
+{
+  "event_id": "door-a-001",
+  "classroom_id": 1,
+  "beam": "A",
+  "occurred_at": "2026-12-27T10:00:00Z"
+}
+```
+
+A followed by B within 1.5 seconds counts as entry. B followed by A counts as exit. Equal timestamps are ambiguous, repeated beams do not count, and older events are flagged as out of order. The prototype supports one doorway per classroom. Send activation edges only and calibrate the A/B orientation and timing on the actual doorway. PIR motion can be sent to `/api/v1/sensors/events` as `motion` and does not change the count.
+
+For manual reconciliation, POST `{"occupancy": 3, "reason": "Manual count"}` to `/api/v1/classrooms/{id}/occupancy/corrections`. Corrections retain the previous count and reason. Recent processed events are available at `GET /api/v1/classrooms/{id}/sensor-events`.
 
 ## React dashboard
 
