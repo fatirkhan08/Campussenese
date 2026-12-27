@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 from app.automation import install_automation, on_occupancy_change, tick
 from app.doorway import install_doorway
+from app.alerts import check_capacity, install_alerts
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +96,7 @@ def process_event(db, data):
         db.execute(update(Classroom).where(Classroom.id == room.id, Classroom.occupancy > 0).values(occupancy=Classroom.occupancy - 1))
     db.refresh(room)
     on_occupancy_change(db, room.id, old_count, room.occupancy)
+    check_capacity(db, room)
     return {"duplicate": False, "occupancy": room.occupancy}
 
 
@@ -132,6 +134,7 @@ def create_app(database_url="sqlite:///./campussense.db"):
 
     install_automation(api, get_db, Classroom)
     install_doorway(api, get_db, Classroom, process_event, EventCreate)
+    install_alerts(api, get_db)
 
     @api.get("/api/v1/system/health")
     def health():
@@ -186,6 +189,7 @@ def create_app(database_url="sqlite:///./campussense.db"):
                                    corrected_count=data.occupancy, reason=data.reason))
         room.occupancy = data.occupancy
         on_occupancy_change(db, room_id, previous, data.occupancy)
+        check_capacity(db, room)
         db.commit()
         return {"previous_count": previous, "occupancy": room.occupancy}
 

@@ -43,6 +43,8 @@ em { font-size: 15px; font-style: normal; }
 .track { height: 7px; background: #e5edef; border-radius: 10px; overflow: hidden; margin-top: 12px; }
 .track div { height: 100%; background: #198978; border-radius: inherit; }
 .energy-row { margin: 20px 0; }
+.alert-item { border-left: 3px solid #c08a2b; background: #fff9ed; padding: 14px 16px; margin: 12px 0; border-radius: 8px; }
+.alert-item .actions { margin-top: 12px; }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
 th, td { padding: 12px 8px; border-bottom: 1px solid #e5edef; }

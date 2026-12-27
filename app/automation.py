@@ -8,6 +8,7 @@ from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, se
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app.storage import Base
+from app.alerts import raise_alert
 
 
 def now():
@@ -90,6 +91,10 @@ def tick(db, classroom_model):
         Command.status.in_(["queued", "sent", "acknowledged"]), Command.expires_at <= now()
     )):
         command.status = "expired"
+        channel = db.get(Channel, command.channel_id)
+        if channel:
+            raise_alert(db, f"command:{command.id}", channel.classroom_id, "command_timeout",
+                        "warning", f"Command for {channel.name} expired without confirmation.")
     db.commit()
 
 
@@ -191,6 +196,9 @@ def install_automation(api, get_db, classroom_model):
             channel.reported_on = data.is_on
         if command and command.status in ("sent", "acknowledged") and command.expires_at > now():
             command.status = "executed" if command.desired_on == data.is_on else "failed"
+            if command.status == "failed":
+                raise_alert(db, f"command:{command.id}", channel.classroom_id, "command_failed",
+                            "warning", f"Reported state for {channel.name} differed from the command.")
         db.commit()
         return {"channel_id": channel_id, "reported_on": channel.reported_on}
 

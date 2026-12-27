@@ -88,4 +88,6 @@ Open the local URL printed by Vite. Select **Create demo classroom**, then use *
 
 To check the frontend build, run `npm.cmd run build` from `frontend`. The Vite development server forwards API requests to the backend on port 8000.
 
-The dashboard includes Overview, Activity, Devices, Energy and Settings views. Activity shows recent processed events, Devices shows command history, and Settings can update the vacancy delay. Data refreshes by polling the REST API.
+The dashboard includes Overview, Activity, Devices, Energy, Alerts and Settings views. Activity shows recent processed events, Devices shows command history, and Settings can update the vacancy delay. Data refreshes by polling the REST API.
+
+Alerts are stored for over-capacity rooms and expired or failed commands. The Alerts view supports acknowledgement and resolution. Capacity alerts resolve automatically when the count returns within capacity.
