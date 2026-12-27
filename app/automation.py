@@ -130,6 +130,14 @@ def install_automation(api, get_db, classroom_model):
         return [{k: getattr(c, k) for k in ("id", "name", "kind", "power_w", "reported_on")}
                 for c in db.scalars(select(Channel).where(Channel.classroom_id == room_id))]
 
+    @api.get("/api/v1/classrooms/{room_id}/automation")
+    def get_configuration(room_id: int, db: Session = Depends(get_db)):
+        if not db.get(classroom_model, room_id):
+            raise HTTPException(404, "Classroom not found")
+        state = db.get(AutomationState, room_id)
+        return {"delay_seconds": state.delay_seconds if state else 15,
+                "off_due": state.off_due if state else None}
+
     @api.put("/api/v1/classrooms/{room_id}/automation")
     def configure(room_id: int, data: DelaySettings, db: Session = Depends(get_db)):
         if not db.get(classroom_model, room_id):

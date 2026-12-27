@@ -87,3 +87,5 @@ npm.cmd run dev
 Open the local URL printed by Vite. Select **Create demo classroom**, then use **Person enters** and **Person exits**. The browser simulates the demo room's light and fan, and the backend applies the vacancy delay. The dashboard refreshes approximately every 1.5 seconds. Keep the tab open during the simulation. Creating a new demo room is required after a page reload to use the simulation controls again.
 
 To check the frontend build, run `npm.cmd run build` from `frontend`. The Vite development server forwards API requests to the backend on port 8000.
+
+The dashboard includes Overview, Activity, Devices, Energy and Settings views. Activity shows recent processed events, Devices shows command history, and Settings can update the vacancy delay. Data refreshes by polling the REST API.
