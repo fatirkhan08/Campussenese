@@ -18,6 +18,7 @@ button:disabled { opacity: .55; cursor: default; }
 .nav span { width: 23px; font-size: 20px; }
 .nav.active { background: #25535a; color: white; }
 .aside-note { margin-top: auto; padding-top: 30px; font-size: 13px; }
+.preview-link { color: #b2d9d0; font-size: 13px; margin-top: 12px; }
 i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #24a98a; margin-right: 5px; }
 main { width: 100%; max-width: 1400px; padding: 24px clamp(20px, 4vw, 64px) 60px; }
 .topbar, .toolbar, .row-label { justify-content: space-between; flex-wrap: wrap; }

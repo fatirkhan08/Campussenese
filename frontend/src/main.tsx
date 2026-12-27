@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import LoginPreview from "./LoginPreview";
 import "./style.css";
 
 type Room = { id: number; code: string; name: string; capacity: number; occupancy: number };
@@ -143,6 +144,7 @@ function App() {
         className={page === p ? "nav active" : "nav"} onClick={() => { setPage(p); setNotice(""); }}>
         <span aria-hidden="true">{symbols[p]}</span>{p}</button>)}</nav>
       <div className="aside-note"><i /> Local workspace</div>
+      <a className="preview-link" href="/login-preview">Login screen preview</a>
     </aside>
     <main>
       <div className="topbar"><span>Campus operations / {page}</span><span className="live"><i /> {error ? "Connection issue" : "Local dashboard"}</span></div>
@@ -250,4 +252,6 @@ function App() {
   </div>;
 }
 
-createRoot(document.getElementById("root")!).render(<React.StrictMode><App /></React.StrictMode>);
+createRoot(document.getElementById("root")!).render(
+  <React.StrictMode>{window.location.pathname === "/login-preview" ? <LoginPreview /> : <App />}</React.StrictMode>
+);
