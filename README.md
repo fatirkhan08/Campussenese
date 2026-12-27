@@ -28,4 +28,31 @@ Replace 1 with the returned classroom ID. GET /api/v1/classrooms shows the curre
 
 ## Current scope
 
-This local prototype assumes each entry/exit event already represents a validated directional crossing. Motion does not change the count. Hardware sequence interpretation, device commands, vacancy timers, energy estimates and dashboard integration remain to be built. The database is created automatically in the current directory as campussense.db. Use only locally for this initial slice.
+This local prototype assumes each entry/exit event already represents a validated directional crossing. Motion does not change the count. The database is created automatically in the current directory as campussense.db. Use only locally for this initial slice.
+
+## Automated demo
+
+With the server running, open a second PowerShell window in this folder and run
+
+```powershell
+.\.venv\Scripts\python.exe scripts\demo.py
+```
+
+This creates a demo classroom and light, simulates entry and exit, polls and acknowledges commands, reports simulated light states, and prints estimated energy. A two-second vacancy delay is used for the demo. The server checks pending actions once per second.
+
+## Automation API
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | /api/v1/channels | Create a light or fan with rated power |
+| GET | /api/v1/classrooms/{id}/channels | List reported channel states |
+| PUT | /api/v1/classrooms/{id}/automation | Set delay_seconds |
+| POST | /api/v1/classrooms/{id}/commands/poll | Retrieve pending commands |
+| POST | /api/v1/commands/{id}/ack | Acknowledge receipt |
+| POST | /api/v1/channels/{id}/state-reports | Report is_on and optional command_id |
+| GET | /api/v1/classrooms/{id}/commands | View command history |
+| GET | /api/v1/classrooms/{id}/energy | View estimated energy |
+
+Energy uses rated watts and elapsed time between reported state changes. An open ON interval is estimated through the current time. Missing reports do not establish consumption. The demo reports simulated states and has no physical power meter.
+
+Remaining work includes a React dashboard, physical sensor sequence interpretation, hardware integration and deployment prerequisites from the specification.

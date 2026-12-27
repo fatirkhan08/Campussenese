@@ -1,3 +1,5 @@
+import asyncio
+from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
 from typing import Literal
 
@@ -6,14 +8,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import DateTime, ForeignKey, Integer, String, create_engine, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
+from app.automation import install_automation, on_occupancy_change, tick
 
 
 def utc_now():
     return datetime.now(timezone.utc)
 
 
-class Base(DeclarativeBase):
-    pass
+from app.storage import Base
 
 
 class Classroom(Base):
@@ -57,12 +59,31 @@ def create_app(database_url="sqlite:///./campussense.db"):
     engine = create_engine(database_url, connect_args=options)
     Base.metadata.create_all(engine)
     sessions = sessionmaker(engine, expire_on_commit=False)
-    api = FastAPI(title="CampusSense MVP", version="0.1.0")
+    def run_tick():
+        with sessions() as db:
+            tick(db, Classroom)
+
+    @asynccontextmanager
+    async def lifespan(api):
+        async def scheduler():
+            while True:
+                await asyncio.to_thread(run_tick)
+                await asyncio.sleep(1)
+
+        task = asyncio.create_task(scheduler())
+        yield
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+
+    api = FastAPI(title="CampusSense MVP", version="0.2.0", lifespan=lifespan)
     api.state.engine = engine
 
     def get_db():
         with sessions() as db:
             yield db
+
+    install_automation(api, get_db, Classroom)
 
     @api.get("/api/v1/system/health")
     def health():
@@ -106,10 +127,13 @@ def create_app(database_url="sqlite:///./campussense.db"):
         except IntegrityError:
             db.rollback()
             raise HTTPException(409, "Concurrent duplicate event; retry")
+        old_count = room.occupancy
         if data.event_type == "entry":
             db.execute(update(Classroom).where(Classroom.id == room.id).values(occupancy=Classroom.occupancy + 1))
         elif data.event_type == "exit":
             db.execute(update(Classroom).where(Classroom.id == room.id, Classroom.occupancy > 0).values(occupancy=Classroom.occupancy - 1))
+        db.refresh(room)
+        on_occupancy_change(db, room.id, old_count, room.occupancy)
         db.commit()
         db.refresh(room)
         return {"duplicate": False, "occupancy": room.occupancy}
